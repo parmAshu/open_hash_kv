@@ -1,10 +1,13 @@
 #include <stdio.h>
-#include <open_hash_kv/kv.h>
+#include <stdint.h>
+#include <stddef.h>
+#include <string.h>
 
-#define FNV_OFFSET_BASIS_32  2166136261U
-#define FNV_PRIME_32         16777619U
-
-static uint32_t kv_num_slots = 1000U;
+#if __has_include(<open_hash_kv/nvm_kv.h>)
+#include <open_hash_kv/nvm_kv.h>
+#else
+#include "nvm_kv.h"
+#endif
 
 /**
  * @brief Computes a 32-bit FNV-1a hash over arbitrary key bytes.
@@ -13,7 +16,7 @@ static uint32_t kv_num_slots = 1000U;
  * @param len Length of the key in bytes
  * @return uint32_t Full 32-bit hash value
  */
-static uint32_t hash32(const void *key, size_t len) {
+uint32_t hash32(const void *key, size_t len) {
     const uint8_t *data = (const uint8_t *)key;
     uint32_t hash = FNV_OFFSET_BASIS_32;
 
@@ -23,6 +26,25 @@ static uint32_t hash32(const void *key, size_t len) {
     }
 
     return hash;
+}
+
+/**
+ * @brief Computes standard IEEE 802.3 CRC32 over arbitrary data bytes.
+ *
+ * @param crc  Initial/running CRC32 value.
+ * @param data Pointer to input data buffer.
+ * @param len  Length of data buffer in bytes.
+ * @return uint32_t Updated CRC32 value.
+ */
+uint32_t crc32_update(uint32_t crc, const void *data, size_t len) {
+    const uint8_t *bytes = (const uint8_t *)data;
+    for (size_t i = 0; i < len; i++) {
+        crc ^= bytes[i];
+        for (uint8_t j = 0; j < 8; j++) {
+            crc = (crc >> 1) ^ (0xEDB88320U & (-(crc & 1U)));
+        }
+    }
+    return crc;
 }
 
 /**
@@ -44,24 +66,16 @@ static uint32_t hash32(const void *key, size_t len) {
  *                              null-terminator unless intended as part of the key).
  * @param[out] out_slot         Pointer to store the calculated initial slot index 
  *                              [0, NUM_SLOTS - 1]. Must not be NULL.
- * @param[out] out_fingerprint  Pointer to store the 16-bit non-zero hash fingerprint.
+ * @param[out] out_fingerprint  Pointer to store the 32-bit non-zero hash fingerprint.
  *                              Must not be NULL.
  *
  * @return void
  */
-static void resolve_key_hash(const void *key, size_t len, uint16_t *out_slot, uint16_t *out_fingerprint) {
+void resolve_key_hash(const void *key, size_t len, uint16_t *out_slot, uint32_t *out_fingerprint) {
     uint32_t h = hash32(key, len);
 
-    // 1. Calculate the initial table slot (0 to NUM_SLOTS - 1)
-    *out_slot = (uint16_t)(h % kv_num_slots);
-
-    // 2. Extract upper 16 bits as the fast-verification fingerprint
-    //    (Using upper bits avoids correlation with the lower-bit modulo index)
-    uint16_t fp = (uint16_t)(h >> 16);
-    
-    // Ensure fingerprint is non-zero so it never collides with cleared/uninitialized bytes
-    if (fp == 0) {
-        fp = 1;
-    }
-    *out_fingerprint = fp;
+    // Calculate the initial table slot (0 to NUM_SLOTS - 1)
+    *out_slot = (uint16_t)(h % kv_state.num_slots);
+    // save the 32 bit fingerprint in the destination variable
+    *out_fingerprint = h;
 }
