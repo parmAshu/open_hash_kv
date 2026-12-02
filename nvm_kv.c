@@ -36,6 +36,7 @@ static struct {
     uint8_t  key_len;                    // Length of the key
     uint32_t key_hash;                   // 32-bit FNV-1a hash of the key
     uint8_t  value[NVM_VALUE_SIZE];          // Value payload buffer
+    uint8_t  iv[16u];
     uint16_t initial_slot;               // Initial slot derived from key hash
     uint32_t current_slot;               // Current slot index being probed
     uint32_t target_slot;                // Target slot selected for write
@@ -269,6 +270,12 @@ void nvm_kv_search_get_found_value(uint8_t ** buff) {
     *buff = nvm_kv_search_state.slot_buf.value;
 }
 
+void nvm_kv_search_get_found_iv(uint8_t ** buff) {
+    if (buff != NULL) {
+        *buff = nvm_kv_search_state.slot_buf.iv;
+    }
+}
+
 /**
  * @brief Deletes an entry at the specified NVM slot offset.
  *
@@ -299,7 +306,7 @@ int32_t nvm_kv_delete_slot(uint32_t slot_offset) {
     }
 
     if (ret == 0) {
-        ret = nvm_kv_read(slot_addr, (uint8_t *)&slot, sizeof(struct nvm_kv_slot));
+        ret = nvm_kv_read(slot_addr, (uint8_t *)&slot, 1U);
     }
 
     // If slot is empty or already a tombstone, no action needed
@@ -329,11 +336,13 @@ static int32_t kv_write_calc_crc_step(void) {
     (void) memset(kv_write_state.slot_buf.key, 0, sizeof(kv_write_state.slot_buf.key));
     (void) memcpy(kv_write_state.slot_buf.key, kv_write_state.key, kv_write_state.key_len);
     (void) memcpy(kv_write_state.slot_buf.value, kv_write_state.value, NVM_VALUE_SIZE);
-    // Compute CRC32 checksum over (hash + key + value)
+    (void) memcpy(kv_write_state.slot_buf.iv, kv_write_state.iv, 16u);
+    // Compute CRC32 checksum over (hash + key + value);
     crc = 0xFFFFFFFFU;
     crc = crc32_update(crc, &kv_write_state.slot_buf.key_hash, sizeof(kv_write_state.slot_buf.key_hash));
     crc = crc32_update(crc, kv_write_state.slot_buf.key, sizeof(kv_write_state.slot_buf.key));
     crc = crc32_update(crc, kv_write_state.slot_buf.value, NVM_VALUE_SIZE);
+    crc = crc32_update(crc, kv_write_state.slot_buf.iv, 16u);
     kv_write_state.slot_buf.checksum = ~crc;
     return 0;
 }
@@ -457,7 +466,7 @@ static int32_t nvm_kv_write_probe_single_slot(uint8_t *probe_status) {
  *
  * @return int32_t 0 on success/in-progress, negative error code on failure.
  */
-int32_t nvm_kv_put(const char *key, uint32_t key_len, const void *value, uint8_t *write_status) {
+int32_t nvm_kv_put(const char *key, uint32_t key_len, const void *value, uint8_t * iv, uint8_t *write_status) {
     int32_t ret = 0;
     uint16_t slot = 0;
     uint32_t fp = 0;
@@ -488,6 +497,8 @@ int32_t nvm_kv_put(const char *key, uint32_t key_len, const void *value, uint8_t
                 (void) memcpy(kv_write_state.key, key, key_len);
                 kv_write_state.key_len = (uint8_t)key_len;
                 (void)memcpy(kv_write_state.value, value, NVM_VALUE_SIZE);
+                /* Copy the IV if it is present as an argument */
+                if (iv != NULL) (void)memcpy(kv_write_state.iv, iv, 16u);
 
                 // Derive initial slot index internally from key
                 resolve_key_hash(key, key_len, &slot, &fp);

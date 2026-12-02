@@ -48,7 +48,7 @@ static int32_t execute_put(const char *key, uint32_t key_len, const void *value,
     nvm_kv_put_reset();
 
     while (ticks++ < MAX_TICKS) {
-        ret = nvm_kv_put(key, key_len, value, &write_status);
+        ret = nvm_kv_put(key, key_len, value, NULL, &write_status);
         if (ret != 0) {
             return ret;
         }

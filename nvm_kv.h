@@ -89,8 +89,11 @@ struct nvm_kv_slot {
     
     char     key[NVM_MAX_KEY_SIZE]; // 32 bytes: Inline fixed-size key
     
-    uint8_t  reserved[18];   // 18 bytes: Explicit padding to align 'value' to Cache Line 1
-                             // (Can also be used for TTL timestamps or extra key bytes)
+    union {
+      uint8_t  reserved[18];   // 18 bytes: Explicit padding to align 'value' to Cache Line 1
+                               // (Can also be used for TTL timestamps or extra key bytes)
+      uint8_t  iv[18];         // 16 bytes for initialization vector when value is encrypted
+    };
 
     /* --- Cache Lines 1 & 2: Payload (128 Bytes) --- */
     uint8_t  value[NVM_VALUE_SIZE]; // 128 bytes: Actual user data
@@ -112,11 +115,12 @@ int32_t nvm_kv_init(uint32_t base_addr, uint32_t num_slots);
 int32_t nvm_kv_search(const char *key, uint8_t key_len, uint8_t *search_status);
 uint32_t nvm_kv_search_get_found_slot(void);
 void nvm_kv_search_get_found_value(uint8_t **buff);
+void nvm_kv_search_get_found_iv(uint8_t **buff);
 void nvm_kv_search_reset(void);
 
 int32_t nvm_kv_delete_slot(uint32_t slot_offset);
 
-int32_t nvm_kv_put(const char *key, uint32_t key_len, const void *value, uint8_t *write_status);
+int32_t nvm_kv_put(const char *key, uint32_t key_len, const void *value, uint8_t * iv, uint8_t *write_status);
 uint32_t nvm_kv_put_get_written_slot(void);
 void nvm_kv_put_reset(void);
 
