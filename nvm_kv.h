@@ -111,6 +111,8 @@ int32_t nvm_kv_read(uint32_t address, uint8_t *buff, uint32_t len);
 int32_t nvm_kv_write(uint32_t address, const uint8_t *buff, uint32_t len);
 
 int32_t nvm_kv_init(uint32_t base_addr, uint32_t num_slots);
+uint32_t nvm_kv_get_num_slots(void);
+int32_t nvm_kv_probe_single_slot(uint32_t slot_idx, uint8_t * probe_status);
 
 int32_t nvm_kv_search(const char *key, uint8_t key_len, uint8_t *search_status);
 uint32_t nvm_kv_search_get_found_slot(void);

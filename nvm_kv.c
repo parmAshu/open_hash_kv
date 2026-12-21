@@ -102,6 +102,46 @@ int32_t nvm_kv_init(uint32_t base_addr, uint32_t num_slots) {
 }
 
 /**
+ * @brief Get the number of slots in kv storage from the global state variable.
+ */
+uint32_t nvm_kv_get_num_slots(void) {
+    return kv_state.num_slots;
+}
+
+/**
+ * @brief Performs a single probing step to detect occupancy
+ *
+ * @param[in] slot_idx Slot index to prove
+ * @param[out] probe_status Pointer to variable where slot state will be stored.
+ * @return 0 no success
+ */
+int32_t nvm_kv_probe_single_slot(uint32_t slot_idx, uint8_t * probe_status) {
+    int32_t ret = 0;
+    uint32_t slot_addr = 0xFFFFFFFFU;
+
+    /* Validate the slot index */
+    if ((probe_status == NULL) ||
+        (slot_idx >= kv_state.num_slots)) {
+        ret = -1;
+    }
+
+    /* Obtain the slot address */
+    if (ret == 0) {
+        slot_addr = nvm_obtain_slot_address(slot_idx);
+        if (slot_addr == 0xFFFFFFFFU) {
+            ret = -1;
+        }
+    }
+
+    if (ret == 0) {
+        /* Read from the slot */
+       ret = nvm_kv_read(slot_addr, (uint8_t *)probe_status, 1u);
+    }
+
+    return ret;
+}
+
+/**
  * @brief Performs a single probing step in the NVM table.
  *
  * Reads the slot at current_slot via nvm_kv_read and evaluates its slot state
