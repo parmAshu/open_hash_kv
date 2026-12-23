@@ -142,12 +142,19 @@ int32_t nvm_kv_probe_single_slot(uint32_t slot_idx, uint8_t * probe_status) {
 }
 
 int32_t nvm_kv_read_single_slot(uint32_t slot_idx, uint8_t * buff) {
+    return nvm_kv_read_slot_slice(slot_idx, 0U, buff, (uint32_t)sizeof(struct nvm_kv_slot));
+}
+
+int32_t nvm_kv_read_slot_slice(uint32_t slot_idx, uint32_t offset, uint8_t *buff, uint32_t len) {
     int32_t ret = 0;
     uint32_t slot_addr = 0xFFFFFFFFU;
 
-    /* Validate the slot index */
+    /* Validate parameters and ensure the requested slice stays within one slot. */
     if ((buff == NULL) ||
-        (slot_idx >= kv_state.num_slots)) {
+        (len == 0U) ||
+        (slot_idx >= kv_state.num_slots) ||
+        (offset >= (uint32_t)sizeof(struct nvm_kv_slot)) ||
+        (len > ((uint32_t)sizeof(struct nvm_kv_slot) - offset))) {
         ret = -1;
     }
 
@@ -160,8 +167,7 @@ int32_t nvm_kv_read_single_slot(uint32_t slot_idx, uint8_t * buff) {
     }
 
     if (ret == 0) {
-        /* Read from the slot */
-       ret = nvm_kv_read(slot_addr, (uint8_t *)buff, sizeof(struct nvm_kv_slot));
+        ret = nvm_kv_read(slot_addr + offset, buff, len);
     }
 
     return ret;

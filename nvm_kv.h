@@ -131,5 +131,6 @@ uint32_t hash32(const void *key, size_t len);
 uint32_t crc32_update(uint32_t crc, const void *data, size_t len);
 void resolve_key_hash(const void *key, size_t len, uint16_t *out_slot, uint32_t *out_fingerprint);
 int32_t nvm_kv_read_single_slot(uint32_t slot_idx, uint8_t * buff);
+int32_t nvm_kv_read_slot_slice(uint32_t slot_idx, uint32_t offset, uint8_t *buff, uint32_t len);
 
 #endif /* NVM_KV_H_ */
