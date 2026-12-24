@@ -348,6 +348,10 @@ void nvm_kv_search_get_found_iv(uint8_t ** buff) {
     }
 }
 
+uint32_t nvm_kv_search_get_found_checksum(void) {
+    return nvm_kv_search_state.slot_buf.checksum;
+}
+
 /**
  * @brief Deletes an entry at the specified NVM slot offset.
  *

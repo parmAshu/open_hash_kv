@@ -118,6 +118,7 @@ int32_t nvm_kv_search(const char *key, uint8_t key_len, uint8_t *search_status);
 uint32_t nvm_kv_search_get_found_slot(void);
 void nvm_kv_search_get_found_value(uint8_t **buff);
 void nvm_kv_search_get_found_iv(uint8_t **buff);
+uint32_t nvm_kv_search_get_found_checksum(void);
 void nvm_kv_search_reset(void);
 
 int32_t nvm_kv_delete_slot(uint32_t slot_offset);
